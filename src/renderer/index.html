@@ -579,8 +579,8 @@
         <h2 id="ov-empty-title">Chưa kết nối được daemon</h2>
         <p class="muted" id="ov-empty-text">Ứng dụng này chỉ hiển thị và điều khiển daemon đang chạy trên máy.</p>
         <ol>
-          <li><div><b>Cấu hình và đăng ký máy</b> (chỉ lần đầu)<pre>ai-team-daemon setup</pre></div></li>
-          <li><div><b>Khởi động daemon</b><pre>ai-team-daemon run</pre></div></li>
+          <li><div><b>Cấu hình và đăng ký máy</b> (chỉ lần đầu)<pre>buffalo setup</pre></div></li>
+          <li><div><b>Khởi động daemon</b><pre>buffalo run</pre></div></li>
           <li><div><b>Quay lại đây</b><div class="muted">Trang tự kết nối lại sau vài giây, không cần tải lại.</div></div></li>
         </ol>
       </div>
@@ -1217,7 +1217,7 @@
     if (!snap) return null; // the overview shows the first-run steps instead
     const conn = snap.connection || {};
     const toSettings = { label: 'Mở Cài đặt', run: () => { switchView('settings'); switchSection('connection'); } };
-    if (!data.alive) return { cls: 'bad', html: `Daemon không còn chạy; số liệu bên dưới là lần ghi cuối. Khởi động lại bằng <code>ai-team-daemon run</code>.` };
+    if (!data.alive) return { cls: 'bad', html: `Daemon không còn chạy; số liệu bên dưới là lần ghi cuối. Khởi động lại bằng <code>buffalo run</code>.` };
     if (conn.state === 'revoked') return { cls: 'bad', html: 'Orchestrator đã thu hồi thiết bị này. Đăng ký lại bằng một mã mới.', action: toSettings };
     if (conn.state === 'expired') return { cls: 'bad', html: 'Token thiết bị đã hết hạn. Đăng ký lại để tiếp tục nhận việc.', action: toSettings };
     if (snap.update_required) return { cls: 'warn', html: `Orchestrator yêu cầu daemon từ phiên bản <b>${esc(snap.min_version || 'mới hơn')}</b>. Hãy cập nhật để nhận việc.` };
@@ -1559,7 +1559,7 @@
   });
 
   $('d-copy').addEventListener('click', async () => {
-    const command = `ai-team-daemon api control --action dispatch_task --data '${JSON.stringify({ task: buildTask() }).replace(/'/g, `'\\''`)}'`;
+    const command = `buffalo api control --action dispatch_task --data '${JSON.stringify({ task: buildTask() }).replace(/'/g, `'\\''`)}'`;
     try {
       await navigator.clipboard.writeText(command);
       toast('Đã sao chép lệnh CLI', 'ok');
