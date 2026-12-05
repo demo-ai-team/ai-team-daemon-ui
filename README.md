@@ -31,9 +31,9 @@ npx electron . --url http://127.0.0.1:7471/
 
 Khi người dùng thực thi lệnh:
 ```bash
-ai-team-daemon view --ui
+buffalo view --ui
 # hoặc
-ai-team-daemon ui
+buffalo ui
 ```
 Daemon CLI sẽ tự động tìm kiếm và khởi chạy ứng dụng Electron này.
 
