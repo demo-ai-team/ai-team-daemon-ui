@@ -16,9 +16,9 @@
     "lint": "eslint src"
   },
   "devDependencies": {
-    "electron": "^33.2.1",
     "@types/node": "22.20.7",
-    "typescript": "7.0.2"
+    "electron": "^33.2.1",
+    "typescript": "6.0.3"
   },
   "allowScripts": {
     "electron@33.4.11": true
