@@ -1,29 +1,38 @@
-'use strict';
+import { app, BrowserWindow, Menu, shell, ipcMain, Notification, nativeTheme, type MenuItemConstructorOptions } from 'electron';
+import path from 'node:path';
+import fs from 'node:fs';
+import os from 'node:os';
+import { Channel, type ApiRequest, type ApiResult, type DaemonInfo, type MenuAction, type NotifyPayload } from './bridge';
 
-const { app, BrowserWindow, Menu, shell, ipcMain, Notification, nativeTheme } = require('electron');
-const path = require('node:path');
-const fs = require('node:fs');
-const os = require('node:os');
+const DEFAULT_DAEMON_URL = 'http://127.0.0.1:7471/';
+// Compiled to dist/main/; the page stays in src/renderer/ (it is also served by the daemon, so it is not built).
+const RENDERER_PAGE = path.join(__dirname, '..', '..', 'src', 'renderer', 'index.html');
 
-let mainWindow = null;
-let currentDataDir = null;
-let cliUrl = null; // --url: talk to this console address instead of the one in status.json
+let mainWindow: BrowserWindow | null = null;
+let currentDataDir: string | null = null;
+let cliUrl: string | null = null; // --url: talk to this console address instead of the one in status.json
 
-function parseArgs(argv) {
-  const args = {};
+interface CliArgs {
+  url?: string;
+  dataDir?: string;
+}
+
+function parseArgs(argv: readonly string[]): CliArgs {
+  const args: CliArgs = {};
   for (let i = 0; i < argv.length; i += 1) {
-    if (argv[i] === '--url' && argv[i + 1]) {
-      args.url = argv[i + 1];
+    const next = argv[i + 1];
+    if (argv[i] === '--url' && next) {
+      args.url = next;
       i += 1;
-    } else if (argv[i] === '--data-dir' && argv[i + 1]) {
-      args.dataDir = argv[i + 1];
+    } else if (argv[i] === '--data-dir' && next) {
+      args.dataDir = next;
       i += 1;
     }
   }
   return args;
 }
 
-function resolveDataDir() {
+function resolveDataDir(): string {
   if (process.env.AI_TEAM_DAEMON_HOME) return process.env.AI_TEAM_DAEMON_HOME;
   if (process.platform === 'darwin') {
     return path.join(os.homedir(), 'Library', 'Application Support', 'ai-team-daemon');
@@ -34,12 +43,12 @@ function resolveDataDir() {
   return path.join(process.env.XDG_CONFIG_HOME || path.join(os.homedir(), '.config'), 'ai-team-daemon');
 }
 
-function findDaemonUrl(dataDir) {
+function findDaemonUrl(dataDir: string): string | null {
   try {
     const statusFile = path.join(dataDir, 'status.json');
     if (fs.existsSync(statusFile)) {
-      const snap = JSON.parse(fs.readFileSync(statusFile, 'utf8'));
-      if (snap && snap.ui_url) return snap.ui_url;
+      const snap = JSON.parse(fs.readFileSync(statusFile, 'utf8')) as { ui_url?: unknown } | null;
+      if (snap && typeof snap.ui_url === 'string' && snap.ui_url) return snap.ui_url;
     }
   } catch {
     // fallback
@@ -47,7 +56,7 @@ function findDaemonUrl(dataDir) {
   return null;
 }
 
-function findDaemonToken(dataDir) {
+function findDaemonToken(dataDir: string): string | null {
   try {
     const tokenFile = path.join(dataDir, 'ui.token');
     if (fs.existsSync(tokenFile)) {
@@ -59,15 +68,19 @@ function findDaemonToken(dataDir) {
   return null;
 }
 
-function sendMenuAction(action) {
+function isWebUrl(url: unknown): url is string {
+  return typeof url === 'string' && (url.startsWith('http:') || url.startsWith('https:'));
+}
+
+function sendMenuAction(action: MenuAction): void {
   if (mainWindow && !mainWindow.isDestroyed()) {
-    mainWindow.webContents.send('menu-action', action);
+    mainWindow.webContents.send(Channel.menuAction, action);
   }
 }
 
-function createMenu() {
+function createMenu(): void {
   const isMac = process.platform === 'darwin';
-  const template = [
+  const template: MenuItemConstructorOptions[] = [
     ...(isMac
       ? [{
           label: app.name,
@@ -82,7 +95,7 @@ function createMenu() {
             { type: 'separator' },
             { role: 'quit' },
           ],
-        }]
+        } satisfies MenuItemConstructorOptions]
       : []),
     {
       label: 'Tệp',
@@ -186,7 +199,9 @@ function createMenu() {
       submenu: [
         { role: 'minimize', label: 'Thu nhỏ' },
         { role: 'zoom', label: 'Phóng to' },
-        ...(isMac ? [{ type: 'separator' }, { role: 'front' }] : [{ role: 'close', label: 'Đóng' }]),
+        ...(isMac
+          ? ([{ type: 'separator' }, { role: 'front' }] satisfies MenuItemConstructorOptions[])
+          : ([{ role: 'close', label: 'Đóng' }] satisfies MenuItemConstructorOptions[])),
       ],
     },
     {
@@ -207,12 +222,12 @@ function createMenu() {
   Menu.setApplicationMenu(menu);
 }
 
-function createWindow() {
+function createWindow(): void {
   const cliArgs = parseArgs(process.argv);
   currentDataDir = cliArgs.dataDir || resolveDataDir();
   cliUrl = cliArgs.url || null;
 
-  mainWindow = new BrowserWindow({
+  const window = new BrowserWindow({
     width: 1260,
     height: 880,
     minWidth: 880,
@@ -228,89 +243,89 @@ function createWindow() {
       spellcheck: false,
     },
   });
+  mainWindow = window;
 
-  mainWindow.once('ready-to-show', () => {
-    mainWindow.show();
+  window.once('ready-to-show', () => {
+    window.show();
   });
 
-  mainWindow.webContents.setWindowOpenHandler(({ url }) => {
-    if (url.startsWith('http:') || url.startsWith('https:')) {
-      shell.openExternal(url);
+  window.webContents.setWindowOpenHandler(({ url }) => {
+    if (isWebUrl(url)) {
+      void shell.openExternal(url);
     }
     return { action: 'deny' };
   });
 
-  mainWindow.loadFile(path.join(__dirname, '..', 'renderer', 'index.html'));
+  void window.loadFile(RENDERER_PAGE);
 
-  mainWindow.on('closed', () => {
+  window.on('closed', () => {
     mainWindow = null;
   });
 }
 
 // IPC Handlers
-ipcMain.on('daemon-notify', (_event, { title, body }) => {
+ipcMain.on(Channel.notify, (_event, { title, body }: NotifyPayload) => {
   if (Notification.isSupported()) {
     new Notification({ title: title || 'AI Local Daemon', body: body || '' }).show();
   }
 });
 
-ipcMain.on('daemon-open-external', (_event, url) => {
-  if (url && (url.startsWith('http:') || url.startsWith('https:'))) {
-    shell.openExternal(url);
+ipcMain.on(Channel.openExternal, (_event, url: unknown) => {
+  if (isWebUrl(url)) {
+    void shell.openExternal(url);
   }
 });
 
-ipcMain.handle('daemon-info', () => {
+ipcMain.handle(Channel.info, (): DaemonInfo => {
   const dataDir = currentDataDir || resolveDataDir();
   return {
     dataDir,
-    daemonUrl: cliUrl || findDaemonUrl(dataDir) || 'http://127.0.0.1:7471/',
+    daemonUrl: cliUrl || findDaemonUrl(dataDir) || DEFAULT_DAEMON_URL,
     hasToken: Boolean(findDaemonToken(dataDir)),
     platform: process.platform,
     version: app.getVersion(),
   };
 });
 
-ipcMain.handle('daemon-api', async (_event, { method = 'GET', pathname = '/api/state', body = undefined, customUrl = null } = {}) => {
-  const dataDir = currentDataDir || resolveDataDir();
-  const baseUrl = (customUrl || cliUrl || findDaemonUrl(dataDir) || 'http://127.0.0.1:7471/').replace(/\/+$/, '');
-  const token = findDaemonToken(dataDir);
-  const normalizedPath = pathname.startsWith('/') ? pathname : `/${pathname}`;
-  const targetUrl = new URL(normalizedPath, baseUrl);
+ipcMain.handle(
+  Channel.api,
+  async (_event, { method = 'GET', pathname = '/api/state', body = undefined, customUrl = null }: ApiRequest = {}): Promise<ApiResult> => {
+    const dataDir = currentDataDir || resolveDataDir();
+    const baseUrl = (customUrl || cliUrl || findDaemonUrl(dataDir) || DEFAULT_DAEMON_URL).replace(/\/+$/, '');
+    const token = findDaemonToken(dataDir);
+    const normalizedPath = pathname.startsWith('/') ? pathname : `/${pathname}`;
+    const targetUrl = new URL(normalizedPath, baseUrl);
 
-  const headers = { accept: 'application/json' };
-  if (token) headers.authorization = `Bearer ${token}`;
-  if (body !== undefined) headers['content-type'] = 'application/json';
+    const headers: Record<string, string> = { accept: 'application/json' };
+    if (token) headers.authorization = `Bearer ${token}`;
+    if (body !== undefined) headers['content-type'] = 'application/json';
 
-  try {
-    const res = await fetch(targetUrl, {
-      method: method.toUpperCase(),
-      headers,
-      body: body === undefined ? undefined : (typeof body === 'string' ? body : JSON.stringify(body)),
-    });
-    const text = await res.text();
-    let data;
     try {
-      data = text ? JSON.parse(text) : null;
-    } catch {
-      data = text;
-    }
+      const res = await fetch(targetUrl, {
+        method: method.toUpperCase(),
+        headers,
+        body: body === undefined ? undefined : (typeof body === 'string' ? body : JSON.stringify(body)),
+      });
+      const text = await res.text();
+      let data: unknown;
+      try {
+        data = text ? JSON.parse(text) : null;
+      } catch {
+        data = text;
+      }
 
-    if (!res.ok) {
-      return {
-        ok: false,
-        status: res.status,
-        error: (data && data.error) || `HTTP ${res.status}`,
-        body: data,
-      };
+      if (!res.ok) {
+        const error = data && typeof data === 'object' && 'error' in data && data.error ? String(data.error) : `HTTP ${res.status}`;
+        return { ok: false, status: res.status, error, body: data };
+      }
+      return { ok: true, status: res.status, body: data };
+    } catch (err) {
+      return { ok: false, status: 0, error: err instanceof Error ? err.message : String(err) };
     }
-    return { ok: true, status: res.status, body: data };
-  } catch (err) {
-    return { ok: false, status: 0, error: err.message };
-  }
-});
+  },
+);
 
-app.whenReady().then(() => {
+void app.whenReady().then(() => {
   createMenu();
   createWindow();
 

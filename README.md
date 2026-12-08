@@ -14,10 +14,18 @@
 - giữ nguyên các chỗ thế `__TOKEN__`, `__NONCE__`, `__VERSION__`;
 - không dùng thuộc tính `style="…"` (kể cả trong chuỗi gán cho `innerHTML`) và không tải tài nguyên ngoài.
 
+## Mã nguồn (TypeScript)
+
+- `src/main/index.ts` (main process), `src/main/preload.ts` (cầu nối `window.daemonDesktop`), `src/main/bridge.ts` (kiểu và tên kênh IPC dùng chung), `src/bin/ai-team-daemon-ui.ts` (launcher).
+- Biên dịch ra `dist/` (không commit): `npm run build`; chỉ kiểm tra kiểu: `npm run typecheck`. `npm install` tự build (script `prepare`), `npm start` build trước khi mở Electron.
+- Preload chạy trong renderer sandbox nên chỉ được `require('electron')`: chỉ import **kiểu** từ `bridge.ts`, tên kênh là literal được compiler đối chiếu với `Channel`.
+- `bin/ai-team-daemon-ui.js` giữ nguyên đường dẫn (daemon và npm bin gọi tới nó) và chỉ nạp launcher đã build.
+- `src/renderer/index.html` vẫn là JavaScript thuần (xem mục dưới).
+
 ## Cài đặt & Khởi chạy
 
 ```bash
-# Cài đặt dependencies (Electron)
+# Cài đặt dependencies (Electron, TypeScript) và build
 npm install
 
 # Khởi chạy ứng dụng
