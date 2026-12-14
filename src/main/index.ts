@@ -1,8 +1,24 @@
-import { app, BrowserWindow, Menu, shell, ipcMain, Notification, nativeTheme, type MenuItemConstructorOptions } from 'electron';
+import {
+  app,
+  BrowserWindow,
+  Menu,
+  shell,
+  ipcMain,
+  Notification,
+  nativeTheme,
+  type MenuItemConstructorOptions,
+} from 'electron';
 import path from 'node:path';
 import fs from 'node:fs';
 import os from 'node:os';
-import { Channel, type ApiRequest, type ApiResult, type DaemonInfo, type MenuAction, type NotifyPayload } from './bridge';
+import {
+  Channel,
+  type ApiRequest,
+  type ApiResult,
+  type DaemonInfo,
+  type MenuAction,
+  type NotifyPayload,
+} from './bridge';
 
 const DEFAULT_DAEMON_URL = 'http://127.0.0.1:7471/';
 // Compiled to dist/main/; the page stays in src/renderer/ (it is also served by the daemon, so it is not built).
@@ -82,20 +98,22 @@ function createMenu(): void {
   const isMac = process.platform === 'darwin';
   const template: MenuItemConstructorOptions[] = [
     ...(isMac
-      ? [{
-          label: app.name,
-          submenu: [
-            { role: 'about' },
-            { type: 'separator' },
-            { role: 'services' },
-            { type: 'separator' },
-            { role: 'hide' },
-            { role: 'hideOthers' },
-            { role: 'unhide' },
-            { type: 'separator' },
-            { role: 'quit' },
-          ],
-        } satisfies MenuItemConstructorOptions]
+      ? [
+          {
+            label: app.name,
+            submenu: [
+              { role: 'about' },
+              { type: 'separator' },
+              { role: 'services' },
+              { type: 'separator' },
+              { role: 'hide' },
+              { role: 'hideOthers' },
+              { role: 'unhide' },
+              { type: 'separator' },
+              { role: 'quit' },
+            ],
+          } satisfies MenuItemConstructorOptions,
+        ]
       : []),
     {
       label: 'Tệp',
@@ -289,7 +307,10 @@ ipcMain.handle(Channel.info, (): DaemonInfo => {
 
 ipcMain.handle(
   Channel.api,
-  async (_event, { method = 'GET', pathname = '/api/state', body = undefined, customUrl = null }: ApiRequest = {}): Promise<ApiResult> => {
+  async (
+    _event,
+    { method = 'GET', pathname = '/api/state', body = undefined, customUrl = null }: ApiRequest = {},
+  ): Promise<ApiResult> => {
     const dataDir = currentDataDir || resolveDataDir();
     const baseUrl = (customUrl || cliUrl || findDaemonUrl(dataDir) || DEFAULT_DAEMON_URL).replace(/\/+$/, '');
     const token = findDaemonToken(dataDir);
@@ -304,7 +325,7 @@ ipcMain.handle(
       const res = await fetch(targetUrl, {
         method: method.toUpperCase(),
         headers,
-        body: body === undefined ? undefined : (typeof body === 'string' ? body : JSON.stringify(body)),
+        body: body === undefined ? undefined : typeof body === 'string' ? body : JSON.stringify(body),
       });
       const text = await res.text();
       let data: unknown;
@@ -315,7 +336,8 @@ ipcMain.handle(
       }
 
       if (!res.ok) {
-        const error = data && typeof data === 'object' && 'error' in data && data.error ? String(data.error) : `HTTP ${res.status}`;
+        const error =
+          data && typeof data === 'object' && 'error' in data && data.error ? String(data.error) : `HTTP ${res.status}`;
         return { ok: false, status: res.status, error, body: data };
       }
       return { ok: true, status: res.status, body: data };

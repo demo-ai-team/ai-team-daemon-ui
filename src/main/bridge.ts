@@ -39,8 +39,7 @@ export interface ApiRequest {
 }
 
 export type ApiResult =
-  | { ok: true; status: number; body: unknown }
-  | { ok: false; status: number; error: string; body?: unknown };
+  { ok: true; status: number; body: unknown } | { ok: false; status: number; error: string; body?: unknown };
 
 export interface DaemonInfo {
   dataDir: string;

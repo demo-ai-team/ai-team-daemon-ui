@@ -13,11 +13,14 @@
     "prepare": "npm run build",
     "start": "npm run build && electron .",
     "dev": "npm run build && electron .",
-    "lint": "eslint src"
+    "lint": "eslint src",
+    "format": "prettier --write \"**/*.{ts,tsx,js,cjs,mjs,css}\"",
+    "format:check": "prettier --check \"**/*.{ts,tsx,js,cjs,mjs,css}\""
   },
   "devDependencies": {
     "@types/node": "22.20.7",
     "electron": "^33.2.1",
+    "prettier": "3.10.3",
     "typescript": "6.0.3"
   },
   "allowScripts": {
