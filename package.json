@@ -18,10 +18,13 @@
     "format:check": "prettier --check \"**/*.{ts,tsx,js,cjs,mjs,css}\""
   },
   "devDependencies": {
+    "@eslint/js": "10.0.1",
     "@types/node": "22.20.7",
     "electron": "^33.2.1",
+    "eslint": "10.13.0",
     "prettier": "3.10.3",
-    "typescript": "6.0.3"
+    "typescript": "6.0.3",
+    "typescript-eslint": "8.75.0"
   },
   "allowScripts": {
     "electron@33.4.11": true
