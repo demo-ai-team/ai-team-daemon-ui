@@ -1,0 +1,9 @@
+# generated, vendored or pinned from another project: never reformatted
+dist/
+.next/
+.build/
+vendor/
+contracts/
+node_modules/
+.claude/
+next-env.d.ts
